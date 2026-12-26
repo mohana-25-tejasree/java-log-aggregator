@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from sqlalchemy import create_engine
+import sqlite3
 
 st.set_page_config(page_title="Server Log Monitor", page_icon="🖥️", layout="wide")
 
@@ -16,12 +16,12 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-# Replace YOUR_MYSQL_PASSWORD before running locally
-engine = create_engine('mysql+mysqlconnector://root:2s3k4m5s@localhost:3306/server_logs_db')
-
 @st.cache_data
 def load_data(query):
-    return pd.read_sql(query, engine)
+    conn = sqlite3.connect("logs_cloud.db")
+    df = pd.read_sql_query(query, conn)
+    conn.close()
+    return df
 
 # --- Sidebar Filter ---
 st.sidebar.header("⚙️ Node Filter")
@@ -36,7 +36,7 @@ node_filter = "', '".join(selected_nodes)
 
 # --- Header ---
 st.title("🖥️ Multi-Threaded Server Log & Latency Monitor")
-st.caption("Ingested via Java ExecutorService + JDBC Batch Processing • Stored in MySQL")
+st.caption("Ingested via Java ExecutorService + JDBC Batch Processing • Cloud Analytics")
 
 # --- Top KPI Metrics ---
 kpi_df = load_data(f"""
@@ -106,11 +106,11 @@ with right_col:
 st.subheader("🚨 Recent High-Latency Critical Errors")
 err_df = load_data(f"""
     SELECT 
-        log_timestamp AS `Timestamp`,
-        server_node AS `Server Node`,
-        log_level AS `Severity`,
-        latency_ms AS `Latency (ms)`,
-        message AS `Error Message`
+        log_timestamp AS "Timestamp",
+        server_node AS "Server Node",
+        log_level AS "Severity",
+        latency_ms AS "Latency (ms)",
+        message AS "Error Message"
     FROM server_logs
     WHERE log_level = 'ERROR' AND server_node IN ('{node_filter}')
     ORDER BY latency_ms DESC
